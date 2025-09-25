@@ -8,7 +8,7 @@ import { UserController } from './user.controller';
   imports: [
     PrismaModule,
     JwtModule.register({
-      global: false,
+      global: true,
       secret: process.env.JWT_SECRET || 'dev-secret',
       signOptions: { expiresIn: '30d' },
     }),
