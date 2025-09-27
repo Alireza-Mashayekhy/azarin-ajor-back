@@ -1,4 +1,8 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -30,10 +34,10 @@ export class UserService {
     console.log(code);
     if (!code) {
       // issue otp step (mock)
-      return { ok: true, next: 'verify', phone };
+      throw new ForbiddenException('کد تایید نادرست است');
     }
     if (code !== OTP) {
-      throw new UnauthorizedException('کد تایید نادرست است');
+      throw new ForbiddenException('کد تایید نادرست است');
     }
     const user = await this.prisma.user.upsert({
       where: { phone },

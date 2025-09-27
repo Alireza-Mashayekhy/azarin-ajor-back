@@ -75,9 +75,10 @@ model BlogPost {
   id           Int                      @id @default(autoincrement())
   slug         String                   @unique
   coverImage   String?
-  author       String?
+  categoryId   Int
+  category     BlogCategory             @relation(fields: [categoryId], references: [id])
+  publishedAt  DateTime?
   translations BlogPostTranslation[]
-  categories   BlogCategory[]
   favorites    Favorite[]
   comments     Comment[]
   createdAt    DateTime                 @default(now())
@@ -85,13 +86,15 @@ model BlogPost {
 }
 
 model BlogPostTranslation {
-  id        Int       @id @default(autoincrement())
-  locale    String
-  title     String
-  summary   String?
-  content   String
-  blogPostId Int
-  blogPost  BlogPost  @relation(fields: [blogPostId], references: [id])
+  id              Int       @id @default(autoincrement())
+  locale          String
+  title           String
+  excerpt         String?
+  content         String
+  metaTitle       String?
+  metaDescription String?
+  blogPostId      Int
+  blogPost        BlogPost  @relation(fields: [blogPostId], references: [id])
 
   @@unique([locale, blogPostId])
 }
