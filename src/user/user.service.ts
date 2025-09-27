@@ -13,8 +13,41 @@ export class UserService {
     private jwt: JwtService,
   ) {}
 
-  listAllUsers() {
-    return this.prisma.user.findMany({
+  async listAllUsers(page: number = 1, limit: number = 10, search?: string) {
+    const skip = (page - 1) * limit;
+
+    // Build search conditions
+    const searchConditions = search
+      ? {
+          OR: [
+            // Search by ID if search term is numeric and within INT4 range
+            ...(isNaN(Number(search)) ||
+            Number(search) > 2147483647 ||
+            Number(search) < 1
+              ? []
+              : [{ id: Number(search) }]),
+            // Search by text fields
+            { email: { contains: search, mode: 'insensitive' as const } },
+            { phone: { contains: search, mode: 'insensitive' as const } },
+            { firstName: { contains: search, mode: 'insensitive' as const } },
+            { lastName: { contains: search, mode: 'insensitive' as const } },
+            // Search by role enum (exact match)
+            ...(search.toUpperCase() === 'USER' ||
+            search.toUpperCase() === 'ADMIN'
+              ? [{ role: search.toUpperCase() as any }]
+              : []),
+          ],
+        }
+      : {};
+
+    // Get total count for pagination
+    const total = await this.prisma.user.count({
+      where: searchConditions,
+    });
+
+    // Get users with pagination and search
+    const users = await this.prisma.user.findMany({
+      where: searchConditions,
       select: {
         id: true,
         email: true,
@@ -25,7 +58,21 @@ export class UserService {
         createdAt: true,
       },
       orderBy: { id: 'desc' },
+      skip,
+      take: limit,
     });
+
+    return {
+      users,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+        hasNext: page < Math.ceil(total / limit),
+        hasPrev: page > 1,
+      },
+    };
   }
 
   async loginOrRegister(phone: string, code?: string) {
