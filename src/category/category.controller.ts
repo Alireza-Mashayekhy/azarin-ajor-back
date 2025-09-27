@@ -15,14 +15,14 @@ import { JwtAuthGuard } from '../common/jwt-auth.guard';
 import { RolesGuard } from '../common/roles.guard';
 import { Roles } from '../common/roles.decorator';
 
-@Controller('category')
+@Controller('admin/category')
 export class CategoryController {
   constructor(private readonly categoryService: CategoryService) {}
 
   // Admin: Create category
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ADMIN')
-  @Post('admin')
+  @Post()
   createCategory(@Body() dto: CreateCategoryDto) {
     return this.categoryService.createCategory(dto);
   }
@@ -30,7 +30,7 @@ export class CategoryController {
   // Admin: Update category
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ADMIN')
-  @Put('admin/:id')
+  @Put(':id')
   updateCategory(@Param('id') id: string, @Body() dto: UpdateCategoryDto) {
     return this.categoryService.updateCategory(parseInt(id), dto);
   }
@@ -38,31 +38,22 @@ export class CategoryController {
   // Admin: Delete category
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ADMIN')
-  @Delete('admin/:id')
+  @Delete(':id')
   deleteCategory(@Param('id') id: string) {
     return this.categoryService.deleteCategory(parseInt(id));
   }
 
-  // Admin: Get category by ID
+  // Admin: List all categories with pagination and search
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ADMIN')
-  @Get('admin/:id')
-  getCategoryById(@Param('id') id: string) {
-    return this.categoryService.getCategoryById(parseInt(id));
-  }
-
-  // Public: Get all categories
   @Get()
-  getCategories(@Query('locale') locale?: string) {
-    return this.categoryService.getCategories(locale);
-  }
-
-  // Public: Get single category by slug
-  @Get(':slug')
-  getCategoryBySlug(
-    @Param('slug') slug: string,
-    @Query('locale') locale?: string,
+  listCategories(
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Query('search') search?: string,
   ) {
-    return this.categoryService.getCategoryBySlug(slug, locale);
+    const pageNum = page ? parseInt(page, 10) : 1;
+    const limitNum = limit ? parseInt(limit, 10) : 10;
+    return this.categoryService.listCategories(pageNum, limitNum, search);
   }
 }

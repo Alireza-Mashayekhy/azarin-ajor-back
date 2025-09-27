@@ -62,17 +62,74 @@ export class CategoryService {
     return { message: 'Category deleted successfully' };
   }
 
-  // Admin: Get single category by ID
-  async getCategoryById(id: number) {
-    const category = await this.prisma.blogCategory.findUnique({
-      where: { id },
-      include: {
-        translations: true,
-      },
+  // Admin: List all categories with pagination and search
+  async listCategories(page: number = 1, limit: number = 10, search?: string) {
+    const skip = (page - 1) * limit;
+
+    // Build search conditions
+    const searchConditions = search
+      ? {
+          OR: [
+            // Search by ID if search term is numeric and within INT4 range
+            ...(isNaN(Number(search)) ||
+            Number(search) > 2147483647 ||
+            Number(search) < 1
+              ? []
+              : [{ id: Number(search) }]),
+            // Search by slug
+            { slug: { contains: search, mode: 'insensitive' as const } },
+            // Search by translations
+            {
+              translations: {
+                some: {
+                  OR: [
+                    {
+                      title: { contains: search, mode: 'insensitive' as const },
+                    },
+                    {
+                      description: {
+                        contains: search,
+                        mode: 'insensitive' as const,
+                      },
+                    },
+                  ],
+                },
+              },
+            },
+          ],
+        }
+      : {};
+
+    // Get total count for pagination
+    const total = await this.prisma.blogCategory.count({
+      where: searchConditions,
     });
 
-    if (!category) throw new NotFoundException('Category not found');
-    return category;
+    // Get categories with pagination and search
+    const categories = await this.prisma.blogCategory.findMany({
+      where: searchConditions,
+      include: {
+        translations: true,
+        _count: {
+          select: { posts: true },
+        },
+      },
+      orderBy: { id: 'desc' },
+      skip,
+      take: limit,
+    });
+
+    return {
+      categories,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+        hasNext: page < Math.ceil(total / limit),
+        hasPrev: page > 1,
+      },
+    };
   }
 
   // Public: Get all categories with translations
@@ -88,23 +145,5 @@ export class CategoryService {
       },
       orderBy: { id: 'asc' },
     });
-  }
-
-  // Public: Get single category by slug
-  async getCategoryBySlug(slug: string, locale: string = 'fa') {
-    const category = await this.prisma.blogCategory.findUnique({
-      where: { slug },
-      include: {
-        translations: {
-          where: { locale },
-        },
-        _count: {
-          select: { posts: true },
-        },
-      },
-    });
-
-    if (!category) throw new NotFoundException('Category not found');
-    return category;
   }
 }
