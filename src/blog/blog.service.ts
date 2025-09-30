@@ -153,4 +153,90 @@ export class BlogService {
     if (!blog) throw new NotFoundException('Blog not found');
     return blog;
   }
+
+  // Admin: List all blogs with pagination and search
+  async listBlogs(page: number = 1, limit: number = 10, search?: string) {
+    const skip = (page - 1) * limit;
+
+    // Build search conditions
+    const searchConditions = search
+      ? {
+          OR: [
+            // Search by ID if search term is numeric and within INT4 range
+            ...(isNaN(Number(search)) ||
+            Number(search) > 2147483647 ||
+            Number(search) < 1
+              ? []
+              : [{ id: Number(search) }]),
+            // Search by slug
+            { slug: { contains: search, mode: 'insensitive' as const } },
+            // Search by translations
+            {
+              translations: {
+                some: {
+                  OR: [
+                    {
+                      title: { contains: search, mode: 'insensitive' as const },
+                    },
+                    {
+                      content: {
+                        contains: search,
+                        mode: 'insensitive' as const,
+                      },
+                    },
+                    {
+                      excerpt: {
+                        contains: search,
+                        mode: 'insensitive' as const,
+                      },
+                    },
+                  ],
+                },
+              },
+            },
+            // Search by category
+            {
+              category: {
+                translations: {
+                  some: {
+                    title: { contains: search, mode: 'insensitive' as const },
+                  },
+                },
+              },
+            },
+          ],
+        }
+      : {};
+
+    // Get total count for pagination
+    const total = await this.prisma.blogPost.count({
+      where: searchConditions,
+    });
+
+    // Get blogs with pagination and search
+    const blogs = await this.prisma.blogPost.findMany({
+      where: searchConditions,
+      include: {
+        translations: true,
+        category: {
+          include: { translations: true },
+        },
+      },
+      orderBy: { id: 'desc' },
+      skip,
+      take: limit,
+    });
+
+    return {
+      blogs,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+        hasNext: page < Math.ceil(total / limit),
+        hasPrev: page > 1,
+      },
+    };
+  }
 }

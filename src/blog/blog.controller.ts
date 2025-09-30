@@ -43,6 +43,20 @@ export class BlogController {
     return this.blogService.deleteBlog(parseInt(id));
   }
 
+  // Admin: List all blogs with pagination and search
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  @Get('admin')
+  listBlogs(
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Query('search') search?: string,
+  ) {
+    const pageNum = page ? parseInt(page, 10) : 1;
+    const limitNum = limit ? parseInt(limit, 10) : 10;
+    return this.blogService.listBlogs(pageNum, limitNum, search);
+  }
+
   // Admin: Get blog by ID (includes unpublished)
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ADMIN')
